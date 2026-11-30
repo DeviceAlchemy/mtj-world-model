@@ -51,7 +51,8 @@ figures/                       output folder for plots
 ```bash
 pip install numpy scipy torch matplotlib
 python examples/everyday_questions.py
-python examples/design_my_mtj.py --relaxed     # ~1–5 min
+python examples/design_my_mtj.py               # ~1–5 min 
+python examples/design_my_mtj.py --relaxed     # ~1–5 min (relaxed conditions)
 python examples/hysteresis_loops.py
 python examples/stochastic_mtj.py
 ```
