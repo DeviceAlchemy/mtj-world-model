@@ -1,34 +1,36 @@
-"""Free-layer magnetization and resistance hysteresis loops from the world model.
-
+"""
+Free-layer magnetization and resistance hysteresis loops from the world model.
   (1) Field loop:   <m_z> and R versus applied field H_z   (small read bias)
   (2) Current loop: <m_z> and R versus spin-torque current I (bias swept, H_z fixed)
-
-At each sweep step the full probability distribution of m_z is propagated for
-`dwell_ns` (thermal fluctuations included), so the loops are finite-temperature,
-sweep-rate-dependent loops, like a measured R-H / R-I loop.
-
-Run from the repo root:  python examples/hysteresis_loops.py
+Copyright (c) 2026 DeviceAlchemy LLC
+Developed by: DeviceAlchemy.ai
+Code author: Shehrin Sayed, Ph.D.
+SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+---
+Example run: python examples/hysteresis_loops.py
 """
+
 import sys, math
 import numpy as np
 import torch
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 sys.path.insert(0, ".")
-from mtjwm.surrogate import load_ensemble
+from mtjwm.transport_surrogate import load_ensemble
 from mtjwm.worldmodel import MTJWorldModel, Magnet
 
 torch.set_grad_enabled(False)
 
 # ============================ DEVICE ============================
 my_bit = torch.tensor([
-    0.16044808588861315,   # mI: oxide effective mass (m0)
-    0.8686319412064007,    # mFM: magnet effective mass (m0)
-    0.9142385980526269,    # barrier height (eV)
-    10.75,                 # oxide thickness (Å)
-    1.84696804188532,      # Fermi level (eV)
-    0.9549223318533163,    # exchange splitting / Fermi level (ratio)
+    0.3225,               # effective mass in oxide
+    0.73,                 # effective mass in magnet
+    0.93,                 # barrier height (eV)
+    12.5,                 # oxide thickness (Å)
+    2.3,                  # Fermi level (eV)
+    0.934782608695652,    # exchange splitting
 ], dtype=torch.float64)
+
 Ku, t_free, alpha, Ms = 4203255.276751016, 1.1346789589301836, 0.006656100271579244, 1100.0
 area = math.pi * (20e-9) ** 2          # 40 nm pillar
 
@@ -47,7 +49,6 @@ wm = MTJWorldModel(ens)
 mag0 = Magnet(Ku=Ku, t_free_nm=t_free, alpha=alpha, Ms=Ms)
 print(f"Hk = {float(mag0.Hk()):.0f} Oe,  Delta = {float(mag0.Delta(area)):.0f},  dwell = {dwell_ns} ns per step")
 
-
 def observe(p, V):
     """<m_z>, mean resistance and mean current for distribution p at bias V."""
     tr = ens.transport(my_bit, torch.tensor(V), area)
@@ -55,7 +56,6 @@ def observe(p, V):
     mz = float((p * wm.grid.u).sum())
     Rmean, _ = wm.resistance_moments(p, my_bit, area, torch.tensor(V))
     return mz, float(Rmean), float(I0 + I1 * mz)      # I(u) = I0 + I1 u is exact, so <I> = I0 + I1 <m_z>
-
 
 def sweep(values, p, make_mag, bias_of):
     out = []
@@ -66,7 +66,6 @@ def sweep(values, p, make_mag, bias_of):
         p = p / p.sum()
         out.append(observe(p, V))
     return np.array(out), p
-
 
 # ---------------- field loop: start saturated P (m_z = +1), sweep +H -> -H -> +H ----------------
 H_down = np.linspace(H_max, -H_max, n_H); H_up = H_down[::-1]
