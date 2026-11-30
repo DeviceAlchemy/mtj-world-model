@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+type: software
+title: "MTJ World Model: a differentiable, physics-based world model for spin-transfer-torque magnetic tunnel junctions"
+abstract: >-
+  A differentiable world model for STT-MTJs that couples a neural-network surrogate
+  trained on non-equilibrium Green's function (NEGF) quantum-transport calculations
+  with an exact Fokker-Planck model of thermally driven free-layer dynamics. It predicts
+  TMR, RA, write error rate, read disturb and thermal stability, and supports gradient-based
+  inverse design of stacks and write pulses.
+authors:
+  - family-names: Sayed
+    given-names: Shehrin
+    affiliation: "DeviceAlchemy LLC"
+    website: "https://devicealchemy.ai"
+repository-code: "https://github.com/DeviceAlchemy/mtj-world-model"
+license: PolyForm-Noncommercial-1.0.0
+version: "1.0.0"
+date-released: 2026-11-30
+keywords:
+  - spintronics
+  - magnetic tunnel junction
+  - MRAM
+  - spin-transfer torque
+  - NEGF
+  - Fokker-Planck
+  - world model
+  - inverse design
+  - differentiable physics
