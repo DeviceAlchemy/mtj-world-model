@@ -2,6 +2,8 @@
 
 A physics-based, differentiable world model for spin-transfer-torque magnetic tunnel junctions (STT-MTJs).
 
+It combines a neural-network surrogate trained on **non-equilibrium Green's function (NEGF)** quantum-transport calculations with an exact **Fokker–Planck** model of thermally driven free-layer dynamics, validated against **stochastic Landau–Lifshitz–Gilbert (sLLG)** Monte Carlo.
+
 It maps **stack design + free-layer magnet + bias waveform** to the **probability distribution of the free-layer state** over time. From that distribution it predicts R(t), TMR, RA, write error rate (WER), read disturb and thermal stability. Every step is differentiable, so stacks and write pulses can be optimized directly by gradient descent (inverse design).
 
 ```
@@ -77,12 +79,14 @@ Rerun this only after changing the NEGF physics, `DESIGN_BOUNDS` or the bias gri
 4. **Area scaling is analytic.** Currents scale exactly with area, so the network learns per-area quantities.
 5. **Built-in trust check.** The spread of the 5-network ensemble estimates uncertainty. Inverse design penalizes it, and `PhysicsOracle` re-checks any design with exact NEGF.
 
-## Limits
+## Limitations
 
-- Single-band free-electron model: no Δ₁ symmetry filtering. Large TMR therefore needs Δ/Ef close to 1.
-- Macrospin free layer: no domain nucleation (relevant above ~40–50 nm), no demagnetization (PMA assumed), no Joule heating. Dielectric breakdown is handled only as a |V| cap.
+- The NEGF formalism assumes a single-band free-electron model.
+- Domain nucleation and demagnetization (PMA assumed) haven't been incorporated in the macrospin free layer.
+- Joule heating is not considered.
+- Dielectric breakdown is handled only as a |V| cap.
 - The network is valid inside `DESIGN_BOUNDS` and for |V| ≤ 0.6 V. Verify final designs with `PhysicsOracle`, as `examples/design_my_mtj.py` does.
-- Oxide thickness lives on a 0.25 Å lattice; inverse design snaps it to the lattice and re-optimizes.
+- Oxide thickness uses a 0.25 Å lattice grid spacing; inverse design snaps it to the lattice and re-optimizes.
 - WER below ~1e-10 is limited by float64 and grid resolution; check with `n_grid=240`.
 
 ## License
