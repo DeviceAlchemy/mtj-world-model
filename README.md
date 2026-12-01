@@ -6,7 +6,7 @@ It combines a neural-network surrogate trained on **non-equilibrium Green's func
 
 It maps **stack design + free-layer magnet + bias waveform** to the **probability distribution of the free-layer state** over time. From that distribution it predicts R(t), TMR, RA, write error rate (WER), read disturb and thermal stability. Every step is differentiable, so stacks and write pulses can be optimized directly by gradient descent (inverse design).
 
-The MTJ World Model is extended to an MRAM World Model (`mramwm`) by coupling it to a 16 nm-class FinFET world model. The MRAM World Model analyzes and co-designs full MRAM chips (1T-1MTJ cells, up to 1 Gb).
+The MTJ World Model is extended to an MRAM World Model (`mramwm`) by coupling it to a 16 nm-class FinFET world model. The MRAM World Model analyzes and co-designs full MRAM chips (1T-1MTJ cells, default 1 Gb, but applicable to any size).
 
 ```
  design x (mI, mFM, Ub, tox, Ef, Δ/Ef), V(t)
