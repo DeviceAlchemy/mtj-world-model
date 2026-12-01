@@ -1,10 +1,12 @@
-# MTJ World Model
+# MTJ World Model and MRAM Chip Co-Design
 
-A physics-based, differentiable world model for spin-transfer-torque magnetic tunnel junctions (STT-MTJs).
+A physics-based, differentiable world model for spin-transfer-torque magnetic tunnel junctions (STT-MTJs). It can be used to analyze MRAM memory bits as well as stochastic MTJs for probabilistic computing.
 
 It combines a neural-network surrogate trained on **non-equilibrium Green's function (NEGF)** quantum-transport calculations with an exact **Fokker–Planck** model of thermally driven free-layer dynamics, validated against **stochastic Landau–Lifshitz–Gilbert (sLLG)** Monte Carlo.
 
 It maps **stack design + free-layer magnet + bias waveform** to the **probability distribution of the free-layer state** over time. From that distribution it predicts R(t), TMR, RA, write error rate (WER), read disturb and thermal stability. Every step is differentiable, so stacks and write pulses can be optimized directly by gradient descent (inverse design).
+
+The MTJ World Model is extended to an MRAM World Model (`mramwm`) by coupling it to a 16 nm-class FinFET world model. The MRAM World Model analyzes and co-designs full MRAM chips (1T-1MTJ cells, up to 1 Gb).
 
 ```
  design x (mI, mFM, Ub, tox, Ef, Δ/Ef), V(t)
@@ -35,6 +37,15 @@ examples/                      start here
   design_my_mtj.py             edit a wish list, get a stack recipe verified with exact NEGF
   hysteresis_loops.py          m vs current and m vs field loops
   stochastic_mtj.py            low-Δ (stochastic) MTJ: m vs time and switching statistics
+mramwm/                        MRAM World Model, built on mtjwm
+  transistor.py                FinFET world model: top-of-barrier (physics) and virtual-source (compact)
+  cell.py                      1T-1MTJ cell: transistor and MTJ coupled at every m_z of the Fokker–Planck grid
+  chip.py                      MRAM chip: array parasitics, per-bit variation, sensing, retention, ECC
+  codesign.py                  co-design of MTJ, transistor and voltages against chip-level targets
+mram_examples/
+  transistor_iv.py             I–V curves of both transistor engines
+  simulate_1gb_mram.py         analyze a 1 Gb MRAM chip (edit MY CHIP at the top)
+  codesign_mram.py             co-design the MTJ, transistor and voltages for a 1 Gb chip
 scripts/                       building and validating the model
   gen_transport_data.py        generate NEGF training/test data
   train_transport_surrogate.py train the neural-network ensemble
@@ -55,6 +66,8 @@ python examples/design_my_mtj.py               # ~1–5 min
 python examples/design_my_mtj.py --relaxed     # ~1–5 min (relaxed conditions)
 python examples/hysteresis_loops.py
 python examples/stochastic_mtj.py
+python mram_examples/transistor_iv.py
+python mram_examples/simulate_1gb_mram.py      # 1 Gb chip statistics, ~2–3 min
 ```
 
 All commands are run from the repository root.
@@ -80,6 +93,22 @@ Rerun this only after changing the NEGF physics, `DESIGN_BOUNDS` or the bias gri
 4. **Area scaling is analytic.** Currents scale exactly with area, so the network learns per-area quantities.
 5. **Built-in trust check.** The spread of the 5-network ensemble estimates uncertainty. Inverse design penalizes it, and `PhysicsOracle` re-checks any design with exact NEGF.
 
+## MRAM World Model
+
+1. **FinFET world model.** Two n-FET engines calibrated to the same typical 16 nm-class FinFET targets (per fin: Ion 55 µA, Ioff 1 nA, SS 70 mV/dec, DIBL 50 mV/V): a ballistic top-of-barrier model (the NEGF ballistic limit, with backscattering and series resistance) and the MIT virtual-source compact model. Either is tabulated for fast, differentiable lookup.
+2. **1T-1MTJ cell.** Because I(θ) = I₀ + I₁cos θ is exact, the transistor–MTJ current balance is solved at every m_z point of the Fokker–Planck grid. Switching therefore includes the transistor's on-resistance, word-line voltage, threshold mismatch and source degeneration.
+3. **Chip.** Subarrays with bit-, source- and word-line parasitics, per-bit variation (MTJ diameter, RA, anisotropy, Pelgrom V_T), sense-amp offset, retention and ECC. The exact cell is run on a few thousand sampled bits, a small emulator learns it, and chip statistics follow by quadrature (seconds) or by evaluating every bit of a 1 Gb chip (minutes).
+4. **Co-design.** MTJ stack, magnet, word-line, write and read voltages are optimized together against chip-level targets (`ChipSpec`), each checked at its worst array position.
+
+```bash
+python mram_examples/simulate_1gb_mram.py --every-bit     # also evaluate all 2^30 bits one by one
+python mram_examples/simulate_1gb_mram.py --engine mvs    # compact transistor model instead of physics
+python mram_examples/codesign_mram.py tob 3               # co-design a 3-fin cell (~15 min)
+python mram_examples/simulate_1gb_mram.py --codesign figures/codesign_tob.json --fins 3
+```
+
+Array size, line parasitics and variation are typical values, set in `ArrayConfig` and `Variation` (`mramwm/chip.py`).
+
 ## Limitations
 
 - The NEGF formalism assumes a single-band free-electron model.
@@ -89,6 +118,7 @@ Rerun this only after changing the NEGF physics, `DESIGN_BOUNDS` or the bias gri
 - The network is valid inside `DESIGN_BOUNDS` and for |V| ≤ 0.6 V. Verify final designs with `PhysicsOracle`, as `examples/design_my_mtj.py` does.
 - Oxide thickness uses a 0.25 Å lattice grid spacing; inverse design snaps it to the lattice and re-optimizes.
 - WER below ~1e-10 is limited by float64 and grid resolution; check with `n_grid=240`.
+- MRAM World Model: transistor parameters are representative, not a foundry PDK; no peripheral circuits beyond a sense-amp offset model; no self-heating or thermal crosstalk; constant-voltage pulses.
 
 ## License
 
