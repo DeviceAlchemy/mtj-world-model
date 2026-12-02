@@ -134,12 +134,12 @@ class Cell:
         scale = (T_(a_fac) / T_(ra_fac))[..., None] * self.area
         i_par = ap * scale * conv
         i_perp = (aq + self.mtj.a_eq) * scale * conv
-        v = i_par / mag.alpha + uf + (mag.Hz / mag.Hk())[..., None] - i_perp
+        v = i_par / mag.alpha + mag.g(sgn * Vm) * uf + (mag.Hz / mag.Hk())[..., None] - i_perp
         return v, mag.Delta(A), Ic, Vm
 
     def cell_magnet(self, ku_fac=1.0):
         m = self.mag
-        return Magnet(Ku=m.Ku * T_(ku_fac), t_free_nm=m.t, Ms=m.Ms, alpha=m.alpha, T=m.T, Hz_Oe=m.Hz)
+        return Magnet(Ku=m.Ku * T_(ku_fac), t_free_nm=m.t, Ms=m.Ms, alpha=m.alpha, T=m.T, Hz_Oe=m.Hz, xi1=m.xi1, xi2=m.xi2)
 
     # --------------------------------- operations ---------------------------------
     def _equilibrium(self, Delta, h, state):

@@ -17,7 +17,7 @@ import math
 import numpy as np
 import torch
 from .cell import MTJTable, Cell
-from mtjwm.worldmodel import Magnet
+from mtjwm.worldmodel import Magnet, TorqueCalibration
 from mtjwm.transport_surrogate import LO, HI
 from mtjwm.params import DESIGN_KEYS
 
@@ -29,7 +29,8 @@ class ChipSpec:
     def __init__(self, t_write_ns=10.0, wer_max=1e-6, read_err_max=1e-6, disturb_max=1e-10,
                  retention_max=1e-10, retention_years=10.0, V_mtj_max=0.55, V_WL_max=1.2,
                  V_supply_max=1.2, t_read_ns=5.0, unc_max=0.05, diameter_nm=40.0, Ms=1100.0,
-                 Ku_range=(1e6, 1.2e7), t_free_range=(0.9, 2.0), alpha_range=(0.004, 0.015)):
+                 Ku_range=(1e6, 1.2e7), t_free_range=(0.9, 2.0), alpha_range=(0.004, 0.015), xi1=0.0, xi2=0.0,
+                 torque_cal=None):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
 
 def _gh(n):
@@ -58,8 +59,8 @@ def unpack(raw, spec):
 def evaluate(D, ens, fet_table, n_fin, arr, var, spec, n_gh=4, n_grid=80):
     """Chip-level figures for design D, each at its worst array position:
         writes and read errors at the far end of the lines, read disturb next to the driver."""
-    mtj = MTJTable(ens.transport, D["x"])
-    mag = Magnet(Ku=D["Ku"], t_free_nm=D["t_free"], Ms=spec.Ms, alpha=D["alpha"])
+    mtj = MTJTable(TorqueCalibration(ens, **spec.torque_cal) if spec.torque_cal else ens.transport, D["x"])
+    mag = Magnet(Ku=D["Ku"], t_free_nm=D["t_free"], Ms=spec.Ms, alpha=D["alpha"], xi1=spec.xi1, xi2=spec.xi2)
     area = math.pi * (spec.diameter_nm * 1e-9 / 2) ** 2
     cell = Cell(mtj, fet_table, mag, area, n_fin=n_fin, V_WL=D["V_WL"], n_grid=n_grid)
     Z, W = _gh(n_gh)
