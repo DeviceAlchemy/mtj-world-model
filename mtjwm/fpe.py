@@ -39,14 +39,14 @@ def _bern(z):
     zs = torch.where(small, torch.ones_like(z), z)
     return torch.where(small, 1 - z / 2, zs / torch.expm1(zs))
 
-def generator(grid: FPEGrid, r, h, Delta):
+def generator(grid: FPEGrid, r, h, Delta, g=1.0):
     """Rate matrix L (..., n, n) with dp/ds = L p, p = cell probabilities."""
-    r, h, Delta = [torch.as_tensor(x, dtype=DT) for x in (r, h, Delta)]
-    r, h, Delta = torch.broadcast_tensors(r, h, Delta)
+    r, h, Delta, g = [torch.as_tensor(x, dtype=DT) for x in (r, h, Delta, g)]
+    r, h, Delta, g = torch.broadcast_tensors(r, h, Delta, g)
     uf = grid.uf
     a = 1 - uf**2
     D = 1.0 / (2 * Delta[..., None])
-    v = r[..., None] + uf + h[..., None]
+    v = r[..., None] + g[..., None] * uf + h[..., None]
     z = v * grid.delta / D
     coef = a * D / grid.delta
     # flux J_f (left -> right) = c_plus * rho_i - c_minus * rho_{i+1},   rho = p / du

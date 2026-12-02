@@ -37,9 +37,15 @@ class Magnet:
     """Free-layer macrospin properties (CGS; thickness in nm).
     Inputs may be torch tensors, so they can be optimized."""
 
-    def __init__(self, Ku=2.42e4, t_free_nm=2.0, Ms=1100.0, alpha=0.01, T=300.0, Hz_Oe=0.0):
+    def __init__(self, Ku=2.42e4, t_free_nm=2.0, Ms=1100.0, alpha=0.01, T=300.0, Hz_Oe=0.0, xi1=0.0, xi2=0.0):
         self.Ku, self.t, self.Ms, self.alpha, self.T, self.Hz = map(T_, (Ku, t_free_nm, Ms, alpha, T, Hz_Oe))
-
+        self.xi1, self.xi2 = T_(xi1), T_(xi2)   # Hk(V) = Hk(0)(1 - xi1 V - xi2 V^2)
+    
+    def g(self, V):
+        """Anisotropy scale Hk(V)/Hk(0) during a bias pulse."""
+        V = T_(V)
+        return torch.clamp(1 - self.xi1 * V - self.xi2 * V**2, min=0.05)
+    
     def vol_cc(self, area):
         return T_(area) * 1e4 * self.t * 1e-7
 
@@ -55,6 +61,22 @@ class Magnet:
     def s_per_ns(self):
         return self.alpha * GAMMA * self.Hk() * 1e-9 / (1 + self.alpha**2)
 
+IBM2020 = dict(k_neg=0.5255, k_pos=0.5669, c_pos=3.0726, xi1=0.0077, xi2=1.1242)
+
+class TorqueCalibration:
+    """Rescales the spin torques with bias: k_neg*a(V) for V < 0, k_pos*(1 + c_pos*V)*a(V) for V > 0."""
+
+    def __init__(self, transport, k_neg=1.0, k_pos=1.0, c_pos=0.0):
+        self.base = transport.transport if isinstance(transport, Ensemble) else transport
+        self.k_neg, self.k_pos, self.c_pos = k_neg, k_pos, c_pos
+
+    def __call__(self, x, V, area):
+        tr = dict(self.base(x, V, area))
+        V = T_(V)
+        k = torch.where(V < 0, T_(self.k_neg) + 0 * V, self.k_pos * (1 + self.c_pos * V))
+        tr["a_par"], tr["a_perp"] = tr["a_par"] * k, tr["a_perp"] * k
+        return tr
+    
 class MTJWorldModel:
     def __init__(self, transport, n_grid=120):
         """transport: function (x, V, area) -> dict of I_P, I_AP, a_par, a_perp, a_eq.
@@ -70,6 +92,7 @@ class MTJWorldModel:
         i_perp = (tr["a_perp"] + tr["a_eq"]) * conv
         r = i_par / mag.alpha
         h = mag.Hz / mag.Hk() - i_perp
+        tr = dict(tr, g=mag.g(V))
         return r, h, mag.Delta(area), tr
 
     # ---------------- State Distributions ----------------
@@ -81,7 +104,7 @@ class MTJWorldModel:
 
     def step(self, p, x, mag, area, V, t_ns):
         r, h, D, tr = self.conditions(x, mag, area, V)
-        L = generator(self.grid, r, h, D)
+        L = generator(self.grid, r, h, D, tr["g"])
         s = T_(t_ns) * mag.s_per_ns()
         P = torch.linalg.matrix_exp(L * s[..., None, None])
         return torch.clamp((P @ p[..., None])[..., 0], min=0.0), tr

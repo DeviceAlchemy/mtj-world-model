@@ -35,7 +35,7 @@ class Spec:
     def __init__(self, area_m2=math.pi * (20e-9) ** 2, t_pulse_ns=10.0, wer_max=1e-6,
                  tmr_min=1.5, ra_range=(2.0, 12.0), delta_min=60.0, V_read=0.1, t_read_ns=10.0,
                  read_disturb_max=1e-9, V_max=0.55, alpha_range=(0.004, 0.015), Ms=1100.0, unc_max=0.05,
-                 Ku_range=(1e6, 1.2e7), t_free_range=(0.9, 2.0)):
+                 Ku_range=(1e6, 1.2e7), t_free_range=(0.9, 2.0), xi1=0.0, xi2=0.0):
         self.__dict__.update(locals())
         del self.__dict__["self"]
 
@@ -78,7 +78,7 @@ def inverse_design(wm: MTJWorldModel, ens, spec: Spec, n_starts=16, steps=300, l
         Ku = torch.exp(_box(zk[:, 0], *lKu))
         tf = _box(zk[:, 1], *s.t_free_range)
         al = torch.exp(_box(zk[:, 2], math.log(s.alpha_range[0]), math.log(s.alpha_range[1])))
-        mag = Magnet(Ku=Ku, t_free_nm=tf, Ms=s.Ms, alpha=al)
+        mag = Magnet(Ku=Ku, t_free_nm=tf, Ms=s.Ms, alpha=al, xi1=s.xi1, xi2=s.xi2)
         Vap = -_box(zv[:, 0], 0.05, s.V_max)                   # AP->P needs V<0 (electrons fixed->free)
         Vpa = _box(zv[:, 1], 0.05, s.V_max)
         A = s.area_m2
@@ -92,9 +92,9 @@ def inverse_design(wm: MTJWorldModel, ens, spec: Spec, n_starts=16, steps=300, l
         E1 = (Vap**2 * tr1["G_AP"]) * s.t_pulse_ns * 1e-9
         E2 = (Vpa**2 * tr2["G_P"]) * s.t_pulse_ns * 1e-9
         D_eff = wm.thermal_stability(x, mag, A)
-        r1, h1, _, _ = wm.conditions(x, mag, A, Vap)
-        r2, h2, _, _ = wm.conditions(x, mag, A, Vpa)
-        margin = torch.stack([r1 + h1 - 1, -(r2 + 1 + h2)])      # >0 : torque beats the barrier at the pole
+        r1, h1, _, c1 = wm.conditions(x, mag, A, Vap)
+        r2, h2, _, c2 = wm.conditions(x, mag, A, Vpa)
+        margin = torch.stack([r1 + h1 - c1["g"], -(r2 + c2["g"] + h2)])
         unc = torch.stack([trr["unc_logG"], tr1["unc_logG"], tr2["unc_logG"]]).max(0).values
         return dict(x=x, Ku=Ku, t_free=tf, alpha=al, margin_AP2P=margin[0], margin_P2AP=margin[1], V_AP2P=Vap, V_P2AP=Vpa, WER_AP2P=wer1, WER_P2AP=wer2,
                     read_disturb=rd, TMR=trr["TMR"], RA=trr["RA_P_ohm_um2"], Delta=D_eff,
@@ -145,9 +145,9 @@ def plan_pulse(wm: MTJWorldModel, x, mag, area, start="AP", n_seg=6, t_total_ns=
         for V in Vs:
             trv = wm.transport(x, V, area)
             G = (0.5 * (trv["I_P"] + trv["I_AP"]) + 0.5 * (trv["I_P"] - trv["I_AP"]) * wm.grid.u) / V
-            r, h, D, _ = wm.conditions(x, mag, area, V)
+            r, h, D, c = wm.conditions(x, mag, area, V)
             from .fpe import generator
-            P = torch.linalg.matrix_exp(generator(wm.grid, r, h, D) * (dt * mag.s_per_ns()))
+            P = torch.linalg.matrix_exp(generator(wm.grid, r, h, D, c["g"]) * (dt * mag.s_per_ns()))
             for _ in range(n_sub):
                 pn = torch.clamp(P @ p, min=0.0)
                 E = E + V**2 * 0.5 * ((p * G).sum() + (pn * G).sum()) * dt * 1e-9
