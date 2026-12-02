@@ -120,6 +120,13 @@ Array size, line parasitics and variation are typical values, set in `ArrayConfi
 - WER below ~1e-10 is limited by float64 and grid resolution; check with `n_grid=240`.
 - MRAM World Model: transistor parameters are representative, not a foundry PDK; no peripheral circuits beyond a sense-amp offset model; no self-heating or thermal crosstalk; constant-voltage pulses.
 
+### Calibration to measured MRAM data
+The default model is pure NEGF + macrospin Fokker–Planck. To enhance the accuracy for various figure-of-merits, including write-error-rate, enable the calibration fitted to IBM–Samsung CoFeB/MgO arrays (IEDM 2020):
+
+    from mtjwm.worldmodel import MTJWorldModel, Magnet, TorqueCalibration, IBM2020
+    wm  = MTJWorldModel(TorqueCalibration(ens, k_neg=IBM2020["k_neg"], k_pos=IBM2020["k_pos"], c_pos=IBM2020["c_pos"]))
+    mag = Magnet(..., xi1=IBM2020["xi1"], xi2=IBM2020["xi2"])
+
 ## License
 
 Copyright (c) 2026 DeviceAlchemy LLC. Developed by DeviceAlchemy.ai. Code author: Shehrin Sayed, Ph.D.
