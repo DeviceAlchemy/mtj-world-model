@@ -127,6 +127,8 @@ The default model is pure NEGF + macrospin Fokker–Planck. To enhance the accur
     wm  = MTJWorldModel(TorqueCalibration(ens, k_neg=IBM2020["k_neg"], k_pos=IBM2020["k_pos"], c_pos=IBM2020["c_pos"]))
     mag = Magnet(..., xi1=IBM2020["xi1"], xi2=IBM2020["xi2"])
 
+It adds a bias-dependent anisotropy (VCMA + self-heating) and a bias correction to the NEGF spin torque.
+
 ## License
 
 Copyright (c) 2026 DeviceAlchemy LLC. Developed by DeviceAlchemy.ai. Code author: Shehrin Sayed, Ph.D.
